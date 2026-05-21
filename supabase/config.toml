@@ -1,0 +1,8 @@
+# Supabase local/dev config — deploy Edge Functions with: supabase functions deploy agent-tick
+# Set secrets: supabase secrets set DEEPSEEK_API_KEY=... SCRAPE_DO_API_KEY=...
+
+[functions.agent-tick]
+verify_jwt = false
+
+[functions.agent-backfill]
+verify_jwt = false
