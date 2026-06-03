@@ -18,7 +18,7 @@ export function SalesSigHeader({ liveLabel, rightSlot }: SalesSigHeaderProps) {
             Home
           </Link>
           <Link to="/app" className="hover:text-[var(--ss-grape)]">
-            Monitor
+            Analytics
           </Link>
           <Link to="/login" className="hover:text-[var(--ss-grape)]">
             Log in

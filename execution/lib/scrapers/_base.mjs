@@ -16,16 +16,57 @@ const SCRAPE_DO_BASE = "https://api.scrape.do/";
 const BLOCKED_TITLE_RE = /<title[^>]*>\s*(?:just a moment|attention required|access denied|please verify you are a human)/i;
 const BLOCKED_BODY_RE = /(?:<h1[^>]*>\s*(?:access denied|attention required|just a moment))|cf-browser-verification|cf-challenge|please enable javascript and cookies/i;
 
-export async function fetchHtml(targetUrl, { render = false, geoCode = "us", super: superMode = false, timeoutMs = 60000 } = {}) {
+function buildScrapeDoUrl(targetUrl, { render = false, geoCode = "us", super: superMode = false, playWithBrowser = null, customWait = null } = {}) {
   const token = getEnv().SCRAPE_DO_API_KEY;
   if (!token) throw new Error("SCRAPE_DO_API_KEY missing");
-  const params = new URLSearchParams({ token, url: targetUrl });
-  if (render) params.set("render", "true");
-  if (geoCode) params.set("geoCode", geoCode);
-  if (superMode) params.set("super", "true");
-  const res = await fetch(`${SCRAPE_DO_BASE}?${params}`, { signal: AbortSignal.timeout(timeoutMs) });
-  if (!res.ok) throw new Error(`scrape.do ${res.status} ${targetUrl.slice(0, 80)}`);
-  return res.text();
+  // Manual encoding — URLSearchParams breaks JSON array brackets for playWithBrowser.
+  const parts = [`token=${encodeURIComponent(token)}`, `url=${encodeURIComponent(targetUrl)}`];
+  if (render || (playWithBrowser && playWithBrowser.length)) parts.push("render=true");
+  if (geoCode) parts.push(`geoCode=${encodeURIComponent(geoCode)}`);
+  if (superMode) parts.push("super=true");
+  if (customWait) parts.push(`customWait=${customWait}`);
+  if (playWithBrowser?.length) {
+    parts.push(`playWithBrowser=${encodeURIComponent(JSON.stringify(playWithBrowser))}`);
+  }
+  return `${SCRAPE_DO_BASE}?${parts.join("&")}`;
+}
+
+export async function fetchHtml(targetUrl, { render = false, geoCode = "us", super: superMode = false, customWait = null, timeoutMs = 60000 } = {}) {
+  const apiUrl = buildScrapeDoUrl(targetUrl, { render, geoCode, super: superMode, customWait });
+  const res = await fetch(apiUrl, { signal: AbortSignal.timeout(timeoutMs) });
+  const body = await res.text();
+  if (!res.ok) throw new Error(`scrape.do ${res.status} ${body.slice(0, 200)}`);
+  return body;
+}
+
+/**
+ * Headless browser: scroll/wait/click. Hobby plan: WORKS only on test domains; rejected by
+ * many commercial sites (Yelp, Google) with a misleading "without Render" 400.
+ * Callers must handle the throw and fall back to plain render.
+ */
+export async function fetchHtmlBrowser(
+  targetUrl,
+  { playWithBrowser = [], geoCode = "us", super: superMode = true, timeoutMs = 150000 } = {},
+) {
+  const apiUrl = buildScrapeDoUrl(targetUrl, {
+    render: true,
+    geoCode,
+    super: superMode,
+    playWithBrowser,
+  });
+  const res = await fetch(apiUrl, { signal: AbortSignal.timeout(timeoutMs) });
+  const body = await res.text();
+  if (!res.ok) throw new Error(`scrape.do browser ${res.status} ${body.slice(0, 200)}`);
+  return body;
+}
+
+export function scrollFeedScript({ scrolls = 4, waitMs = 2500, scrollPx = 1800 } = {}) {
+  const steps = [{ Action: "Wait", Timeout: 4000 }];
+  for (let i = 0; i < scrolls; i++) {
+    steps.push({ Action: "ScrollY", Value: scrollPx });
+    steps.push({ Action: "Wait", Timeout: waitMs });
+  }
+  return steps;
 }
 
 /** Try with render, escalate to super proxy if the HTML smells blocked. */
@@ -33,6 +74,20 @@ export async function fetchHtmlResilient(targetUrl, opts = {}) {
   const first = await fetchHtml(targetUrl, opts);
   if (!looksBlocked(first)) return first;
   return fetchHtml(targetUrl, { ...opts, super: true });
+}
+
+/**
+ * Best-effort: try playWithBrowser first; if 400 (plan/domain gated), fall back to render+super.
+ */
+export async function fetchHtmlBrowserResilient(targetUrl, { playWithBrowser, ...opts } = {}) {
+  const script = playWithBrowser ?? scrollFeedScript();
+  try {
+    const html = await fetchHtmlBrowser(targetUrl, { playWithBrowser: script, ...opts });
+    if (!looksBlocked(html)) return html;
+  } catch {
+    /* domain probably gated — fall back below */
+  }
+  return fetchHtmlResilient(targetUrl, { render: true, super: true, ...opts });
 }
 
 /**

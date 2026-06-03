@@ -1,13 +1,21 @@
 export function parseAppNext(next?: string): {
   to: "/app";
-  search?: { businessName?: string; zip?: string };
+  search?: { urls?: string[] };
 } {
   if (!next?.startsWith("/app")) return { to: "/app" };
   try {
     const u = new URL(next, "http://local");
-    const businessName = u.searchParams.get("businessName") || undefined;
-    const zip = u.searchParams.get("zip") || undefined;
-    if (businessName || zip) return { to: "/app", search: { businessName, zip } };
+    const urls = u.searchParams.getAll("url").filter(Boolean);
+    if (urls.length) return { to: "/app", search: { urls } };
+    const single = u.searchParams.get("urls");
+    if (single) {
+      try {
+        const parsed = JSON.parse(single);
+        if (Array.isArray(parsed)) return { to: "/app", search: { urls: parsed } };
+      } catch {
+        /* ignore */
+      }
+    }
   } catch {
     /* ignore */
   }

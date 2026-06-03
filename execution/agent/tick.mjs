@@ -43,7 +43,7 @@ function sampleInput() {
     tick_id: randomUUID(),
     tick_at: new Date().toISOString(),
     mode: "tick",
-    business: { id: randomUUID(), name: "Mike's Plumbing", zip: "11201", industry: "plumbing" },
+    business: { id: randomUUID(), name: "Mike's Plumbing", industry: "plumbing" },
     reviews_batch: reviews,
     memory: {
       last_snapshot: { taken_at: new Date().toISOString(), metrics: {} },

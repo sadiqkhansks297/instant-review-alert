@@ -3,7 +3,6 @@ import { Link, useSearch } from "@tanstack/react-router";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Radar,
-  MapPin,
   Building2,
   AlertTriangle,
   Star,
@@ -66,7 +65,6 @@ export function ReviewMonitorTool() {
   const search = useSearch({ from: "/app" });
   const [phase, setPhase] = useState<Phase>("intake");
   const [businessName, setBusinessName] = useState(search.businessName ?? "");
-  const [zip, setZip] = useState(search.zip ?? "");
   const [loadingStep, setLoadingStep] = useState("");
   const [business, setBusiness] = useState<Record<string, unknown> | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -104,7 +102,7 @@ export function ReviewMonitorTool() {
       setAlerts((prev) => (a.id && prev.some((p) => p.id === a.id) ? prev : [a, ...prev])),
   });
 
-  async function runScan(name: string, zipCode: string) {
+  async function runScan(name: string) {
     setPhase("loading");
     setLoadingStep("Scraping Google, Yelp, Trustpilot, BBB, Tripadvisor…");
     const t1 = setTimeout(() => setLoadingStep("Agent: themes, alerts, 7-day predictions…"), 1500);
@@ -114,7 +112,7 @@ export function ReviewMonitorTool() {
       const res = await fetch(apiUrl("/api/business/scan"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ businessName: name, zip: zipCode, userId: user?.id }),
+        body: JSON.stringify({ businessName: name, userId: user?.id }),
       });
       const data = await res.json();
       clearTimeout(t1);
@@ -136,7 +134,7 @@ export function ReviewMonitorTool() {
       clearTimeout(t2);
       setScanError(e instanceof Error ? e.message : "Scan failed — is the API running on :3001?");
       setPhase("dashboard");
-      setBusiness({ name, zip: zipCode });
+      setBusiness({ name });
       setReviews([]);
       setAlerts([]);
       setThemes([]);
@@ -146,13 +144,12 @@ export function ReviewMonitorTool() {
   }
 
   useEffect(() => {
-    if (search.businessName && search.zip) {
+    if (search.businessName) {
       setBusinessName(search.businessName);
-      setZip(search.zip);
-      runScan(search.businessName, search.zip);
+      runScan(search.businessName);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search.businessName, search.zip]);
+  }, [search.businessName]);
 
   return (
     <main className="relative mx-auto max-w-[1240px] px-5 pb-16 pt-8 sm:px-8">
@@ -180,36 +177,24 @@ export function ReviewMonitorTool() {
                 Monitor <span className="text-[var(--ss-grape)]">your reputation</span>
               </h1>
               <p className="mt-4 text-[var(--ss-ink-2)]">
-                Business name + ZIP. We scrape Google, Yelp, Trustpilot, BBB, and Tripadvisor — good and bad reviews — then DeepSeek mines growth insights.
+                Just the brand or business name. We scrape Google, Yelp, Trustpilot, BBB, and Tripadvisor — good and bad reviews — then DeepSeek mines growth insights.
               </p>
               <div className="mt-8 space-y-3 text-left">
                 <label className="ss-mono block text-[10px] font-semibold uppercase tracking-wider text-[var(--ss-mute)]">
-                  Business name
+                  Business or brand name
                 </label>
                 <div className="flex items-center gap-2 rounded-full border ss-rule bg-white px-4 py-3 shadow-[var(--ss-shadow)]">
                   <Building2 className="h-4 w-4 text-[var(--ss-mute)]" />
                   <input
                     value={businessName}
                     onChange={(e) => setBusinessName(e.target.value)}
-                    placeholder="Mike's Plumbing"
-                    className="flex-1 bg-transparent text-sm outline-none"
-                  />
-                </div>
-                <label className="ss-mono block text-[10px] font-semibold uppercase tracking-wider text-[var(--ss-mute)]">
-                  ZIP code
-                </label>
-                <div className="flex items-center gap-2 rounded-full border ss-rule bg-white px-4 py-3 shadow-[var(--ss-shadow)]">
-                  <MapPin className="h-4 w-4 text-[var(--ss-mute)]" />
-                  <input
-                    value={zip}
-                    onChange={(e) => setZip(e.target.value)}
-                    placeholder="11201"
+                    placeholder="Starbucks, Mike's Plumbing, …"
                     className="flex-1 bg-transparent text-sm outline-none"
                   />
                 </div>
                 <button
                   type="button"
-                  onClick={() => runScan(businessName, zip)}
+                  onClick={() => runScan(businessName)}
                   className="ss-btn-primary mt-4 w-full"
                 >
                   <Radar className="h-4 w-4" style={{ animation: "ss-radar 8s linear infinite" }} />
@@ -248,7 +233,6 @@ export function ReviewMonitorTool() {
                   <h2 className="ss-serif text-3xl text-[var(--ss-ink)]">
                     {String(business?.name ?? businessName)}
                   </h2>
-                  <p className="ss-mono mt-1 text-[11px] text-[var(--ss-mute)]">ZIP {String(business?.zip ?? zip)}</p>
                 </div>
                 <div className="ss-mono flex items-center gap-2 text-[11px] text-[var(--ss-grape)]">
                   <span>
@@ -273,6 +257,28 @@ export function ReviewMonitorTool() {
                   <p className="mt-1 text-[13px]">{scanError}</p>
                   <p className="ss-mono mt-2 text-[10px] text-amber-700">
                     Tip: run <code className="rounded bg-white/60 px-1">npm run dev:api</code> then retry. First scan takes ~60s.
+                  </p>
+                </div>
+              )}
+
+              {!scanError && reviews.length < 5 && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                  <p className="font-medium">Not enough public reviews to analyze ({reviews.length} found)</p>
+                  <p className="mt-1 text-[13px]">
+                    Need at least 5 scrapeable review texts. Google may list 200+ reviews on Maps, but only a handful are visible to our scraper without a Maps API.
+                  </p>
+                  <ul className="ss-mono mt-2 list-disc pl-5 text-[10px] text-amber-800 space-y-1">
+                    <li>Use the exact brand or business name as listed publicly (e.g. Starbucks, Plumbing Guys of El Paso)</li>
+                    <li>Sources checked: Google · Trustpilot · Yelp · BBB · Tripadvisor</li>
+                  </ul>
+                </div>
+              )}
+
+              {!scanError && reviews.length >= 5 && reviews.length < 10 && (
+                <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
+                  <p className="font-medium">Limited sample ({reviews.length} reviews scraped)</p>
+                  <p className="mt-1 text-[13px]">
+                    Themes and growth actions run on what we could extract. Predictions need 10+ reviews — Google Maps may show hundreds, but scrape.do only returns the snippets visible on search.
                   </p>
                 </div>
               )}

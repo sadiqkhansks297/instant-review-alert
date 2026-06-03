@@ -125,7 +125,7 @@ export async function runBusinessTick(sb, businessId, { skillsEnabled = false, s
   let reviews = [];
   if (scrape) {
     try {
-      const scraped = await scrapeBusinessReviews(business.name, business.zip, { maxSources, target });
+      const scraped = await scrapeBusinessReviews(business.name, { maxSources, target });
       reviews = scraped.map((r, i) => ({
         id: r.id || `tick-${i}-${randomUUID()}`,
         source: r.source,
@@ -165,7 +165,6 @@ export async function runBusinessTick(sb, businessId, { skillsEnabled = false, s
       id: business.id,
       user_id: business.user_id,
       name: business.name,
-      zip: business.zip,
       industry: business.industry,
       created_at: business.created_at,
     },

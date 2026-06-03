@@ -1,7 +1,7 @@
 export function buildContext(input) {
   const { business, memory, reviews_batch } = input;
   return {
-    business_line: `${business.name} · ZIP ${business.zip}${business.industry ? ` · ${business.industry}` : ""}`,
+    business_line: `${business.name}${business.industry ? ` · ${business.industry}` : ""}`,
     review_count: reviews_batch.length,
     review_ids: reviews_batch.map((r) => r.id),
     reviews_json: JSON.stringify(

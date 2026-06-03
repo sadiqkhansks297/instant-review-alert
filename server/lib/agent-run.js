@@ -14,7 +14,6 @@ export async function runAgentTick({ business, reviews, memory = {}, useSkills =
       id: business.id || randomUUID(),
       user_id: business.user_id ?? null,
       name: business.name,
-      zip: business.zip,
       industry: business.industry ?? null,
       created_at: business.created_at ?? new Date().toISOString(),
     },

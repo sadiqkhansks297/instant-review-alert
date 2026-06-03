@@ -9,6 +9,7 @@ import { scrapeBusinessReviews } from "../execution/lib/scrape.mjs";
 import { runAgentTick, tickToLegacyPayload } from "./lib/agent-run.js";
 import { subscribe, publishCard, publishTick, publishAlert } from "./lib/sse-hub.js";
 import { runBusinessTick } from "../execution/agent/tick-service.mjs";
+import { runAnalyze } from "./lib/analyze-run.js";
 
 dotenv.config();
 
@@ -195,20 +196,40 @@ Generate at least 12 diverse signals across categories.`;
   }
 });
 
+app.post("/api/analyze", async (req, res) => {
+  const urls = (req.body.urls || []).map((u) => String(u).trim()).filter(Boolean);
+  if (urls.length === 0) {
+    return res.status(400).json({ error: "Provide 1–3 review URLs" });
+  }
+  if (urls.length > 3) {
+    return res.status(400).json({ error: "Maximum 3 URLs" });
+  }
+
+  console.log(`[Analyze] ${urls.length} URL(s)…`);
+  try {
+    const report = await runAnalyze(urls, supabase);
+    console.log(
+      `[Analyze] done: ${report.review_count} reviews, ${report.pattern_count} patterns${report.cached ? " (cached)" : ""}`,
+    );
+    res.json(report);
+  } catch (err) {
+    console.error("[Analyze]", err.message);
+    res.status(500).json({ error: "Analysis failed", details: err.message });
+  }
+});
+
 app.post("/api/business/scan", async (req, res) => {
-  const { businessName, zip, userId } = req.body;
-  if (!businessName?.trim() || !zip?.trim()) {
-    return res.status(400).json({ error: "businessName and zip are required" });
+  const { businessName, userId } = req.body;
+  if (!businessName?.trim()) {
+    return res.status(400).json({ error: "businessName is required" });
   }
 
   const name = businessName.trim();
-  const zipCode = zip.trim();
-  const scrapeDoToken = process.env.SCRAPE_DO_API_KEY;
   const deepseekKey = process.env.DEEPSEEK_API_KEY;
 
   try {
-    console.log(`[Business Scan] scraping ${name} · ${zipCode} (target 100+ reviews)…`);
-    const scraped = await scrapeBusinessReviews(name, zipCode, {
+    console.log(`[Business Scan] scraping ${name} (target 100+ reviews)…`);
+    const scraped = await scrapeBusinessReviews(name, {
       maxSources: Number(process.env.SCRAPE_MAX_SOURCES || 5),
       target: 100,
       cap: 300,
@@ -224,10 +245,10 @@ app.post("/api/business/scan", async (req, res) => {
     }));
     console.log(`[Business Scan] ${reviews.length} unique reviews`);
 
-    let business = { id: `local-${Date.now()}`, name, zip: zipCode, user_id: userId || null };
+    let business = { id: `local-${Date.now()}`, name, user_id: userId || null };
     let analysis = { alerts: [], micro_themes: [], prediction_cards: [], agent_log: [] };
 
-    if (reviews.length >= 10) {
+    if (reviews.length >= 5) {
       try {
         const tickOut = await runAgentTick({
           business,
@@ -236,18 +257,22 @@ app.post("/api/business/scan", async (req, res) => {
         });
         analysis = tickToLegacyPayload(tickOut);
         if (tickOut.refused) console.warn("[Agent]", tickOut.reason);
+        if (tickOut.evidence_note === "limited_sample") {
+          console.log(`[Business Scan] limited mode: ${reviews.length} reviews (predictions need 10+)`);
+        }
       } catch (agentErr) {
         console.warn("[Business Scan] agent skills failed, deterministic fallback:", agentErr.message);
         const tickOut = await runAgentTick({ business, reviews, useSkills: false });
         analysis = tickToLegacyPayload(tickOut);
       }
     } else {
-      const legacy = await analyzeReviewsWithDeepSeek(reviews, name, deepseekKey);
       analysis = {
-        alerts: legacy.alerts || [],
-        micro_themes: legacy.micro_themes || [],
+        alerts: [],
+        micro_themes: [],
         prediction_cards: [],
+        growth_actions: [],
         agent_log: [],
+        evidence_note: "insufficient_reviews",
       };
     }
 
@@ -261,7 +286,6 @@ app.post("/api/business/scan", async (req, res) => {
         .from("businesses")
         .insert({
           name,
-          zip: zipCode,
           user_id: userId || null,
           last_scanned_at: new Date().toISOString(),
         })

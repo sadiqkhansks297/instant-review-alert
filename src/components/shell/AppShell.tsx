@@ -10,7 +10,7 @@ type AppShellProps = {
   liveLabel?: string;
 };
 
-export function AppShell({ children, liveLabel = "Review monitor live" }: AppShellProps) {
+export function AppShell({ children, liveLabel = "Review analytics" }: AppShellProps) {
   const { user, profile, signOut, loading } = useAuth();
   const [welcome, setWelcome] = useState(true);
 

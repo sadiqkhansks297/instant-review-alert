@@ -11,11 +11,11 @@ import { scrapeGoogle } from "./scrapers/google.mjs";
 import { scrapeTripadvisor } from "./scrapers/tripadvisor.mjs";
 
 const PLATFORMS = [
-  { id: "trustpilot", label: "Trustpilot", fn: (n, z) => scrapeTrustpilot(n, z, { maxPages: 5 }), weight: 1 },
-  { id: "google", label: "Google", fn: (n, z) => scrapeGoogle(n, z), weight: 1 },
-  { id: "yelp", label: "Yelp", fn: (n, z) => scrapeYelp(n, z, { maxPages: 4 }), weight: 1 },
-  { id: "bbb", label: "BBB", fn: (n, z) => scrapeBBB(n, z, { maxPages: 3 }), weight: 1 },
-  { id: "tripadvisor", label: "Tripadvisor", fn: (n, z) => scrapeTripadvisor(n, z, { maxPages: 4 }), weight: 1 },
+  { id: "trustpilot", label: "Trustpilot", fn: (n) => scrapeTrustpilot(n, { maxPages: 5 }), weight: 1 },
+  { id: "google", label: "Google", fn: (n) => scrapeGoogle(n), weight: 1 },
+  { id: "yelp", label: "Yelp", fn: (n) => scrapeYelp(n, { maxPages: 4 }), weight: 1 },
+  { id: "bbb", label: "BBB", fn: (n) => scrapeBBB(n, { maxPages: 3 }), weight: 1 },
+  { id: "tripadvisor", label: "Tripadvisor", fn: (n) => scrapeTripadvisor(n, { maxPages: 4 }), weight: 1 },
 ];
 
 const SOURCES = [
@@ -45,7 +45,7 @@ function dedupe(rows) {
  * Scrape across all enabled platforms with pagination, dedupe, and graceful failure.
  * @returns {Promise<Array>} review rows: { id, source, stars, text, reviewer_name, scraped_at }
  */
-export async function scrapeBusinessReviews(businessName, zip, { maxSources = 5, target = 100, cap = 300 } = {}) {
+export async function scrapeBusinessReviews(businessName, { maxSources = 5, target = 100, cap = 300 } = {}) {
   const token = getEnv().SCRAPE_DO_API_KEY;
   if (!token || token.includes("YOUR_")) return [];
 
@@ -57,7 +57,7 @@ export async function scrapeBusinessReviews(businessName, zip, { maxSources = 5,
     order.map(async (p) => {
       const t0 = Date.now();
       try {
-        const rows = await p.fn(businessName, zip);
+        const rows = await p.fn(businessName);
         all.push(...rows);
         meta.push({ source: p.label, ok: true, count: rows.length, ms: Date.now() - t0 });
       } catch (err) {
@@ -74,7 +74,7 @@ export async function scrapeBusinessReviews(businessName, zip, { maxSources = 5,
   deduped._target_hit = deduped.length >= target;
 
   if (process.env.SCRAPE_DEBUG) {
-    console.log(`[scrape] ${businessName} ${zip} → ${deduped.length} unique (target ${target})`, meta);
+    console.log(`[scrape] ${businessName} → ${deduped.length} unique (target ${target})`, meta);
   }
 
   return deduped;

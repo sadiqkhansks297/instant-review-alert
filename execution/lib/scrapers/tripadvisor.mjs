@@ -5,8 +5,8 @@ import { fetchHtmlResilient, load, stableId, clean, toIso, discoverViaGoogle, lo
 
 const SOURCE = "Tripadvisor";
 
-async function findReviewUrl(businessName, zip) {
-  const queries = [`${businessName} ${zip}`, `${businessName} reviews`, `${businessName}`];
+async function findReviewUrl(businessName) {
+  const queries = [`${businessName} reviews`, `"${businessName}"`, `${businessName}`];
   for (const q of queries) {
     try {
       const urls = await discoverViaGoogle(q, "site:tripadvisor.com");
@@ -93,9 +93,8 @@ function parseJsonLdReviews(html) {
   return out;
 }
 
-export async function scrapeTripadvisor(businessName, zip, { maxPages = 3 } = {}) {
-  const base = await findReviewUrl(businessName, zip);
-  if (!base) return [];
+async function paginateTripadvisor(base, { maxPages = 3 } = {}) {
+  if (!base || !/tripadvisor\./i.test(base)) return [];
   const all = [];
 
   for (let page = 0; page < maxPages; page++) {
@@ -104,7 +103,7 @@ export async function scrapeTripadvisor(businessName, zip, { maxPages = 3 } = {}
         ? base
         : base.replace(/(Reviews)-(.+)\.html$/i, `$1-or${page * 10}-$2.html`);
     try {
-      const html = await fetchHtmlResilient(url, { render: true, timeoutMs: 90000 });
+      const html = await fetchHtmlResilient(url, { render: true, super: true, timeoutMs: 90000 });
       const rows = [...parseDomReviews(html), ...parseJsonLdReviews(html)];
       if (!rows.length) {
         if (looksBlocked(html)) break;
@@ -120,4 +119,14 @@ export async function scrapeTripadvisor(businessName, zip, { maxPages = 3 } = {}
   const seen = new Map();
   for (const r of all) if (!seen.has(r.id)) seen.set(r.id, r);
   return [...seen.values()];
+}
+
+export async function scrapeTripadvisorByUrl(inputUrl, opts = {}) {
+  const base = String(inputUrl).split("#")[0].split("?")[0];
+  return paginateTripadvisor(base, { maxPages: opts.maxPages ?? 8 });
+}
+
+export async function scrapeTripadvisor(businessName, { maxPages = 3 } = {}) {
+  const base = await findReviewUrl(businessName);
+  return paginateTripadvisor(base, { maxPages });
 }

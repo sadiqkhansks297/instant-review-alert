@@ -11,7 +11,7 @@ const SOURCES = [
   { id: "offerup", label: "OfferUp", querySuffix: "site:offerup.com" },
 ];
 
-export function mockReviews(businessName, zip) {
+export function mockReviews(businessName) {
   const samples = [
     { source: "Google", stars: 1, text: "Showed up two hours late.", reviewer: "Sarah M." },
     { source: "Yelp", stars: 5, text: "Best service in years.", reviewer: "Jenna R." },
@@ -26,7 +26,7 @@ export function mockReviews(businessName, zip) {
     id: `mock-${i}`,
     source: r.source,
     stars: r.stars,
-    text: `${r.text} (${businessName}, ${zip})`,
+    text: `${r.text} (${businessName})`,
     reviewer: r.reviewer,
     scraped_at: new Date().toISOString(),
   }));
@@ -96,13 +96,13 @@ function extractReviewSnippets(html, source) {
   return out;
 }
 
-export async function scrapePublicReviews(businessName, zip, scrapeDoToken) {
+export async function scrapePublicReviews(businessName, scrapeDoToken) {
   if (!scrapeDoToken || scrapeDoToken.includes("YOUR_")) {
-    return mockReviews(businessName, zip);
+    return mockReviews(businessName);
   }
 
   const all = [];
-  const baseQuery = `"${businessName}" ${zip} reviews`;
+  const baseQuery = `"${businessName}" reviews`;
 
   for (const src of SOURCES.slice(0, 5)) {
     const serpUrl = `https://www.google.com/search?q=${encodeURIComponent(`${baseQuery} ${src.querySuffix}`)}&num=10&hl=en`;
@@ -114,7 +114,7 @@ export async function scrapePublicReviews(businessName, zip, scrapeDoToken) {
     }
   }
 
-  return all.length > 0 ? all : mockReviews(businessName, zip);
+  return all.length > 0 ? all : mockReviews(businessName);
 }
 
 export async function analyzeReviewsWithDeepSeek(reviews, businessName, deepseekKey) {

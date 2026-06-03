@@ -1,11 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ReviewMonitorTool } from "@/components/app/ReviewMonitorTool";
+import { AnalyticsConsole } from "@/components/app/AnalyticsConsole";
 import { AppShell } from "@/components/shell/AppShell";
 import { z } from "zod";
 
 const appSearchSchema = z.object({
-  businessName: z.string().optional(),
-  zip: z.string().optional(),
+  urls: z.array(z.string()).optional(),
 });
 
 export const Route = createFileRoute("/app")({
@@ -13,10 +12,10 @@ export const Route = createFileRoute("/app")({
   component: AppRoute,
   head: () => ({
     meta: [
-      { title: "SalesSig — Review Monitor" },
+      { title: "SalesSig — Review Analytics" },
       {
         name: "description",
-        content: "Monitor reviews from Google, Yelp, Nextdoor, and more with instant alerts.",
+        content: "Paste review URLs and get predictive trends, positive clusters, and negative spikes — quality-first analysis in about 90 seconds.",
       },
     ],
     links: [
@@ -32,8 +31,8 @@ export const Route = createFileRoute("/app")({
 
 function AppRoute() {
   return (
-    <AppShell>
-      <ReviewMonitorTool />
+    <AppShell liveLabel="Review analytics">
+      <AnalyticsConsole />
     </AppShell>
   );
 }

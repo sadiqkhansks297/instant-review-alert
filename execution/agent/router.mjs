@@ -9,12 +9,13 @@ import { evaluateRules, DEFAULT_RULES } from "./rules.mjs";
 import { getSkill } from "../skills/index.mjs";
 import { randomUUID } from "crypto";
 
-const MIN_REVIEWS = 10;
+const MIN_REVIEWS_ANALYSIS = 5;
+const MIN_REVIEWS_PREDICTIONS = 10;
 const HORIZON_DAYS = 7;
 const FEED_CONFIDENCE_MIN = 0.4;
 
 export function checkRefusal(input) {
-  if (input.reviews_batch.length < MIN_REVIEWS) {
+  if (input.reviews_batch.length < MIN_REVIEWS_ANALYSIS) {
     return { refused: true, reason: "insufficient_reviews", evidence: "low" };
   }
   if (!input.business?.id) {
@@ -97,7 +98,7 @@ export async function routeTick(input, { skillsEnabled = true } = {}) {
     }
   }
 
-  const prediction_cards = buildPredictionCards({
+  let prediction_cards = buildPredictionCards({
     forecasts,
     themes,
     narrativeRating,
@@ -105,6 +106,9 @@ export async function routeTick(input, { skillsEnabled = true } = {}) {
     tick_at: input.tick_at,
     reviews: input.reviews_batch,
   });
+  if (input.reviews_batch.length < MIN_REVIEWS_PREDICTIONS) {
+    prediction_cards = [];
+  }
 
   const { alerts, rule_actions } = evaluateRules({
     newReviews,
@@ -113,9 +117,15 @@ export async function routeTick(input, { skillsEnabled = true } = {}) {
     customRules: [],
   });
 
+  const limited =
+    input.reviews_batch.length < MIN_REVIEWS_PREDICTIONS
+      ? { evidence_note: "limited_sample", review_count: input.reviews_batch.length }
+      : {};
+
   return {
     tick_at: input.tick_at,
     business_id: input.business.id,
+    ...limited,
     prediction_cards: prediction_cards.filter((c) => c.confidence >= FEED_CONFIDENCE_MIN),
     analytics_snapshot: { taken_at: input.tick_at, metrics, metric_count },
     alerts,

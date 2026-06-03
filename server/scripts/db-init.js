@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS businesses (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
   name TEXT NOT NULL,
-  zip TEXT NOT NULL,
+  zip TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   last_scanned_at TIMESTAMPTZ
 );
@@ -52,6 +52,16 @@ CREATE TABLE IF NOT EXISTS micro_themes (
   sources JSONB DEFAULT '[]',
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+CREATE TABLE IF NOT EXISTS cached_reports (
+  url_hash TEXT PRIMARY KEY,
+  urls JSONB NOT NULL,
+  report JSONB NOT NULL,
+  review_count INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_cached_reports_created ON cached_reports(created_at DESC);
 
 CREATE INDEX IF NOT EXISTS idx_reviews_business ON reviews(business_id);
 CREATE INDEX IF NOT EXISTS idx_alerts_business ON review_alerts(business_id);

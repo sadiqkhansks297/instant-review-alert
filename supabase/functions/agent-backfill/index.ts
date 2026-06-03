@@ -1,6 +1,6 @@
 /**
  * Phase T — 12-month historical scrape for one business.
- * POST { "business_id": "uuid" } or { "name": "...", "zip": "..." }
+ * POST { "business_id": "uuid" } or { "name": "..." }
  */
 import { assertCronSecret, serviceClient } from "../_shared/supabase.ts";
 
@@ -11,22 +11,20 @@ Deno.serve(async (req) => {
     const sb = serviceClient();
 
     let name = body.name;
-    let zip = body.zip;
-    let businessId = body.business_id;
+    const businessId = body.business_id;
 
     if (businessId) {
-      const { data: biz } = await sb.from("businesses").select("name, zip").eq("id", businessId).single();
+      const { data: biz } = await sb.from("businesses").select("name").eq("id", businessId).single();
       if (!biz) return new Response(JSON.stringify({ error: "unknown_business" }), { status: 404 });
       name = biz.name;
-      zip = biz.zip;
     }
 
-    if (!name || !zip) {
-      return new Response(JSON.stringify({ error: "business_id or name+zip required" }), { status: 400 });
+    if (!name) {
+      return new Response(JSON.stringify({ error: "business_id or name required" }), { status: 400 });
     }
 
     const mod = await import("../../../execution/agent/backfill.mjs");
-    const result = await mod.runBackfill(name, zip);
+    const result = await mod.runBackfill(name);
 
     if (businessId && result.reviews_batch?.length) {
       const rows = result.reviews_batch.map((r: Record<string, unknown>) => ({

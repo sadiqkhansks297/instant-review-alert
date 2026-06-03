@@ -1,6 +1,6 @@
 /**
  * Yelp scraper — Cloudflare-heavy. Strategy:
- *  1. Discover biz URL via Google ("<name> <zip> site:yelp.com/biz").
+ *  1. Discover biz URL via Google ("<name> site:yelp.com/biz").
  *  2. Always use render + super (Yelp blocks plain fetches).
  *  3. Parse DOM cards; if zero, fall back to JSON-LD review nodes embedded in the page.
  */
@@ -17,20 +17,27 @@ function slugify(name) {
     .replace(/\s+/g, "-");
 }
 
-async function findBizUrl(businessName, zip) {
+async function findBizUrl(businessName) {
   const queries = [
-    `${businessName} ${zip}`,
     `${businessName} reviews`,
+    `"${businessName}"`,
     `${businessName}`,
   ];
   for (const q of queries) {
     try {
       const urls = await discoverViaGoogle(q, "site:yelp.com/biz");
-      const biz = urls.find((u) => /yelp\.com\/biz\/[a-z0-9-]+/i.test(u));
-      if (biz) {
-        const m = biz.match(/(https?:\/\/[^/]*yelp\.com\/biz\/[a-z0-9-]+)/i);
-        if (m?.[1]) return m[1];
-      }
+      const candidates = urls
+        .map((u) => {
+          const m = u.match(/(https?:\/\/(?:www\.|m\.)?yelp\.com\/biz\/[a-z0-9-]+)/i);
+          return m?.[1]?.replace("m.yelp.com", "www.yelp.com") ?? null;
+        })
+        .filter(Boolean);
+      const slug = slugify(businessName);
+      const best =
+        candidates.find((u) => u.toLowerCase().includes(slug)) ||
+        candidates.find((u) => slug && u.includes(slug.replace(/-/g, ""))) ||
+        candidates[0];
+      if (best) return best;
     } catch {
       /* try next */
     }
@@ -132,18 +139,15 @@ function parseJsonLdReviews(html) {
   return out;
 }
 
-export async function scrapeYelp(businessName, zip, { maxPages = 5 } = {}) {
-  const biz = await findBizUrl(businessName, zip);
-  if (!biz) return [];
+async function paginateYelp(biz, { maxPages = 5 } = {}) {
+  if (!biz || !/yelp\.com\/biz\//i.test(biz)) return [];
   const all = [];
 
   for (let page = 0; page < maxPages; page++) {
     const url = page === 0 ? biz : `${biz}?start=${page * 10}`;
     try {
       const html = await fetchHtmlResilient(url, { render: true, super: true, timeoutMs: 90000 });
-      const dom = parseDomReviews(html);
-      const jsonLd = parseJsonLdReviews(html);
-      const rows = [...dom, ...jsonLd];
+      const rows = [...parseDomReviews(html), ...parseJsonLdReviews(html)];
       if (!rows.length) {
         if (looksBlocked(html)) break;
         break;
@@ -155,8 +159,17 @@ export async function scrapeYelp(businessName, zip, { maxPages = 5 } = {}) {
     }
   }
 
-  // Dedupe
   const seen = new Map();
   for (const r of all) if (!seen.has(r.id)) seen.set(r.id, r);
   return [...seen.values()];
+}
+
+export async function scrapeYelpByUrl(inputUrl, opts = {}) {
+  const biz = String(inputUrl).replace("m.yelp.com", "www.yelp.com").split("#")[0].split("?")[0];
+  return paginateYelp(biz, { maxPages: opts.maxPages ?? 6 });
+}
+
+export async function scrapeYelp(businessName, { maxPages = 5 } = {}) {
+  const biz = await findBizUrl(businessName);
+  return paginateYelp(biz, { maxPages });
 }

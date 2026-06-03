@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { BusinessEntryForm } from "@/components/landing/BusinessEntryForm";
+import { UrlEntryForm } from "@/components/landing/UrlEntryForm";
 import type { CSSProperties } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import logoUrl from "@/assets/logo.jpg";
@@ -8,11 +8,11 @@ export const Route = createFileRoute("/")({
   component: Index,
   head: () => ({
     meta: [
-      { title: "SalesSig — Review Reputation Tool for Local Businesses" },
+      { title: "SalesSig — Review Analytics from Any URL" },
       {
         name: "description",
         content:
-          "SalesSig is a review reputation tool for local businesses. Track instant reviews, get 1-second alerts, draft replies, dispute bad reviews, and watch review trends in real time.",
+          "Paste Trustpilot, Google Maps, Yelp, or BBB review URLs. SalesSig mines hundreds of reviews and surfaces predictive trends, positive clusters, and negative spikes.",
       },
     ],
     links: [
@@ -270,26 +270,30 @@ function Index() {
             <div className="lg:col-span-7 lg:pr-10">
               <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[.22em] text-[var(--ss-grape)]">
                 <span className="h-px w-8 bg-[var(--ss-grape)]" />
-                Review reputation tool
+                Review analytics
                 <span className="ss-mono text-[var(--ss-mute)]">/ 001</span>
               </div>
 
               <h1 className="ss-serif mt-7 text-[56px] leading-[0.92] tracking-[-0.04em] text-[var(--ss-ink)] sm:text-[80px] lg:text-[104px]">
-                Every review,
+                Turn reviews
                 <br />
-                <span className="text-[var(--ss-grape)]">the second</span>
+                <span className="text-[var(--ss-grape)]">into analytics</span>
                 <br className="hidden sm:block" />
-                <span className="sm:hidden"> </span>it’s posted.
+                <span className="sm:hidden"> </span>you can use.
               </h1>
 
               <p className="mt-7 max-w-[520px] text-[17px] leading-[1.6] text-[var(--ss-ink-2)] sm:text-[18px]">
-                SalesSig is the review reputation tool for local businesses. Track instant reviews left by local customers across Google, Yelp, Craigslist, Nextdoor and more — get a 1-second alert, draft a reply, dispute bad reviews, and watch trends rise before they spread.
+                Paste up to 3 review URLs — Trustpilot, Google Maps, Yelp, BBB. We mine hundreds of reviews and surface
+                predictive trends, hidden wins, and operational failures your team can act on today.
               </p>
 
-              <BusinessEntryForm />
-              <div className="mt-4">
-                <a href="#live" className="rounded-full border ss-rule bg-[var(--ss-panel)] px-6 py-3.5 text-[14px] font-medium text-[var(--ss-ink)] transition hover:border-[var(--ss-grape)] hover:text-[var(--ss-grape)]">
-                  Watch a live alert
+              <UrlEntryForm />
+              <div className="mt-4 flex flex-wrap gap-3">
+                <a
+                  href="#live"
+                  className="rounded-full border ss-rule bg-[var(--ss-panel)] px-6 py-3.5 text-[14px] font-medium text-[var(--ss-ink)] transition hover:border-[var(--ss-grape)] hover:text-[var(--ss-grape)]"
+                >
+                  See sample insights
                 </a>
               </div>
 
@@ -740,10 +744,10 @@ function Index() {
               Start free
             </div>
             <h2 className="ss-serif mt-5 text-[44px] leading-[0.98] tracking-[-0.025em] sm:text-[72px]">
-              Start tracking local reviews <span className="italic text-[var(--ss-grape-2)]">today</span>.
+              Run your first analysis <span className="italic text-[var(--ss-grape-2)]">today</span>.
             </h2>
             <p className="mx-auto mt-5 max-w-xl text-[16px] leading-[1.6] text-white/70 sm:text-[17px]">
-              Add your business name and ZIP. SalesSig starts monitoring reviews in under a minute.
+              Paste 1–3 review URLs. Quality-first analytics in about 90 seconds — cached for 24h, no signup to start.
             </p>
             <div id="pricing" className="mx-auto mt-9 flex max-w-md flex-col items-center gap-3 sm:flex-row sm:justify-center">
               <Link

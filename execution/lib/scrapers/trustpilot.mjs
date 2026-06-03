@@ -19,7 +19,7 @@ function relevanceOk(url, businessName) {
   return tail.includes(slug);
 }
 
-async function findReviewBase(businessName, zip) {
+async function findReviewBase(businessName) {
   const slug = slugify(businessName);
   // Try direct guesses first (works for big brands)
   const directGuesses = [
@@ -41,7 +41,6 @@ async function findReviewBase(businessName, zip) {
 
   const queries = [
     `${businessName} reviews`,
-    `${businessName} ${zip}`,
     `"${businessName}"`,
     `${businessName}`,
   ];
@@ -95,9 +94,8 @@ function parseReviewsPage(html) {
   return out;
 }
 
-export async function scrapeTrustpilot(businessName, zip, { maxPages = 5 } = {}) {
-  const base = await findReviewBase(businessName, zip);
-  if (!base) return [];
+async function paginateTrustpilot(base, { maxPages = 5 } = {}) {
+  if (!base || !/trustpilot\.com\/review\//i.test(base)) return [];
   const all = [];
   for (let page = 1; page <= maxPages; page++) {
     const url = page === 1 ? base : `${base}?page=${page}`;
@@ -115,4 +113,14 @@ export async function scrapeTrustpilot(businessName, zip, { maxPages = 5 } = {})
     }
   }
   return all;
+}
+
+export async function scrapeTrustpilotByUrl(inputUrl, opts = {}) {
+  const base = String(inputUrl).split("#")[0].split("?")[0];
+  return paginateTrustpilot(base, { maxPages: opts.maxPages ?? 10 });
+}
+
+export async function scrapeTrustpilot(businessName, { maxPages = 5 } = {}) {
+  const base = await findReviewBase(businessName);
+  return paginateTrustpilot(base, { maxPages });
 }
