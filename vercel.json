@@ -7,14 +7,10 @@
       "includeFiles": "dist/server/**"
     }
   },
-  "routes": [
+  "rewrites": [
     {
-      "src": "/_build/(.*)",
-      "dest": "/api/index.js"
-    },
-    {
-      "src": "/(.*)",
-      "dest": "/api/index.js"
+      "source": "/(.*)",
+      "destination": "/api/index.js"
     }
   ]
 }
