@@ -5,9 +5,16 @@
   "functions": {
     "api/index.js": {
       "includeFiles": "dist/server/**"
+    },
+    "api/analyze.js": {
+      "includeFiles": "server/lib/**,execution/lib/**,execution/skills/**"
     }
   },
   "rewrites": [
+    {
+      "source": "/api/analyze",
+      "destination": "/api/analyze.js"
+    },
     {
       "source": "/(.*)",
       "destination": "/api/index.js"
